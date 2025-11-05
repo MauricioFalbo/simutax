@@ -1,0 +1,121 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String       @id @default(uuid())
+  nome        String
+  email       String       @unique
+  senha       String
+  createdAt   DateTime     @default(now())
+  colaborador Colaborador?
+}
+
+model Colaborador {
+  id               String             @id @default(uuid())
+  tipo             String             // PF ou PJ
+  cpfCnpj          String             @unique
+  nomeRazaoSocial  String
+  cidadeResidencia String
+  uf               String
+  regimeTributario String             // SIMPLES, LUCRO_PRESUMIDO, LUCRO_REAL
+  incentivosZFM    Boolean            @default(false)
+  userId           String?            @unique
+  user             User?              @relation(fields: [userId], references: [id])
+  contratos        ContratoTrabalho[]
+  simulacoes       SimulacaoFiscal[]
+  recebimentos     Recebimento[]
+}
+
+model ContratoTrabalho {
+  id               String             @id @default(uuid())
+  colaboradorId    String
+  tipoContrato     String
+  descricaoServico String
+  aliquotaISS      Decimal
+  cidadeExecucao   String
+  ativo            Boolean            @default(true)
+  colaborador      Colaborador        @relation(fields: [colaboradorId], references: [id])
+  recebimentos     Recebimento[]
+  simulacoes       SimulacaoFiscal[]
+}
+
+model Recebimento {
+  id               String              @id @default(uuid())
+  contratoId       String
+  numeroNotaFiscal String?
+  dataRecebimento  DateTime
+  valorBruto       Decimal
+  valorLiquido     Decimal
+  valorRetido      Decimal
+  valorComissao    Decimal?
+  colaboradorId    String
+  contrato         ContratoTrabalho    @relation(fields: [contratoId], references: [id])
+  colaborador      Colaborador         @relation(fields: [colaboradorId], references: [id])
+  comissoes        PagamentoComissao[]
+}
+
+model PagamentoComissao {
+  id                 String      @id @default(uuid())
+  recebimentoId      String
+  vendedor           String
+  percentualComissao Decimal
+  valorComissao      Decimal
+  dataPagamento      DateTime
+  recebimento        Recebimento @relation(fields: [recebimentoId], references: [id])
+}
+
+model SimulacaoFiscal {
+  id                 String              @id @default(uuid())
+  colaboradorId      String
+  contratoId         String
+  faturamento        Decimal
+  aliquotaISS        Decimal
+  presuncaoLucroIR   Decimal
+  presuncaoLucroCSLL Decimal
+  periodoReferencia  String
+  criadoEm           DateTime            @default(now())
+  resultadoSimulacao ResultadoSimulacao?
+  colaborador        Colaborador         @relation(fields: [colaboradorId], references: [id])
+  contrato           ContratoTrabalho    @relation(fields: [contratoId], references: [id])
+}
+
+model ResultadoSimulacao {
+  id                   String          @id @default(uuid())
+  simulacaoId          String          @unique
+  aliquotaIRPJ         Decimal
+  aliquotaCSLL         Decimal
+  aliquotaPIS          Decimal
+  aliquotaCOFINS       Decimal
+  aliquotaISS          Decimal
+  valorIRPJ            Decimal
+  valorCSLL            Decimal
+  valorAdicionalIRPJ   Decimal
+  valorPIS             Decimal
+  valorCOFINS          Decimal
+  valorISS             Decimal
+  totalImpostosDevidos Decimal
+  receitaLiquida       Decimal
+  percentualTributacao Decimal
+  valorLiquidoCreditar Decimal
+  valorTotalAPagar     Decimal
+  prazoPagamento90Dias Decimal
+  prazoPagamento30Dias Decimal
+  simulacao            SimulacaoFiscal @relation(fields: [simulacaoId], references: [id])
+}
+
+model TabelaImposto {
+  id                String  @id @default(uuid())
+  tipoImposto       String  // IRPJ, CSLL, PIS, COFINS, ISS
+  aliquotaPadrao    Decimal
+  aplicacaoRegional String  // BRASIL, AMAZONAS, MANAUS
+  vigencia          String
+}
